@@ -1,0 +1,23 @@
+# Requires the kube-prometheus-stack (installed via Helm) which provides
+# the ServiceMonitor Custom Resource Definition. This tells Prometheus
+# "scrape this service's /metrics endpoint every 10s" without manually
+# editing prometheus.yml.
+
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: aquasphere-telemetry-monitor
+  namespace: aquasphere
+  labels:
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: aquasphere-telemetry
+  namespaceSelector:
+    matchNames:
+      - aquasphere
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 10s

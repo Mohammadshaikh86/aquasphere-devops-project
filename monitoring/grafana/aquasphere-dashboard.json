@@ -1,0 +1,47 @@
+{
+  "title": "AquaSphere Water Telemetry",
+  "panels": [
+    {
+      "title": "Reservoir Level (%)",
+      "type": "gauge",
+      "targets": [
+        { "expr": "avg(aquasphere_reservoir_level_pct)", "legendFormat": "Reservoir %" }
+      ],
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 }
+    },
+    {
+      "title": "Water pH Level",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "aquasphere_ph_level", "legendFormat": "{{pod}}" }
+      ],
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 }
+    },
+    {
+      "title": "Turbidity (NTU)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "aquasphere_turbidity_ntu", "legendFormat": "{{pod}}" }
+      ],
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 0 }
+    },
+    {
+      "title": "Flow Rate (L/s)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "aquasphere_flow_rate_lps", "legendFormat": "{{pod}}" }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 }
+    },
+    {
+      "title": "Active Telemetry Pods",
+      "type": "stat",
+      "targets": [
+        { "expr": "count(up{job=\"aquasphere-telemetry\"} == 1)", "legendFormat": "Healthy Pods" }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 }
+    }
+  ],
+  "schemaVersion": 39,
+  "version": 1
+}

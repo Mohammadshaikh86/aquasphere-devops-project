@@ -1,0 +1,39 @@
+# prometheus.yml
+# Tells Prometheus what to scrape and how often.
+# In Kubernetes, kubernetes_sd_configs auto-discovers pods by label,
+# so new replicas are picked up automatically as the HPA scales them.
+
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: 'aquasphere-telemetry'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - aquasphere
+    relabel_configs:
+      # Only scrape pods labeled app=aquasphere-telemetry
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: aquasphere-telemetry
+      # Scrape the /metrics path on container port 5000
+      - source_labels: [__address__]
+        action: replace
+        regex: '(.+):\d+'
+        replacement: '${1}:5000'
+        target_label: __address__
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+
+  - job_name: 'kubernetes-nodes-cadvisor'
+    kubernetes_sd_configs:
+      - role: node
+    scheme: https
+    tls_config:
+      insecure_skip_verify: true
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token

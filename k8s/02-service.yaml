@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: telemetry-service
+  namespace: aquasphere
+  labels:
+    app: aquasphere-telemetry
+spec:
+  type: LoadBalancer
+  selector:
+    app: aquasphere-telemetry
+  ports:
+    - name: http
+      port: 80
+      targetPort: 5000
+      protocol: TCP

@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: telemetry-deployment
+  namespace: aquasphere
+  labels:
+    app: aquasphere-telemetry
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: aquasphere-telemetry
+  template:
+    metadata:
+      labels:
+        app: aquasphere-telemetry
+    spec:
+      containers:
+        - name: telemetry
+          image: aquasphere-telemetry:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          env:
+            - name: REGION
+              value: "south-asia-1"
+            - name: NODE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "128Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 10

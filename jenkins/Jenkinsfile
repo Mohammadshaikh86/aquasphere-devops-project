@@ -1,0 +1,103 @@
+// AquaSphere Telemetry Service — CI/CD Pipeline
+//
+// Stages:
+//   1. Checkout       - pull source from version control
+//   2. Build Image    - docker build the telemetry service
+//   3. Test           - run basic endpoint/unit tests inside the image
+//   4. Push Image     - (optional) push to a registry
+//   5. Terraform Plan - preview infra changes
+//   6. Deploy         - terraform apply -> updates the K8s deployment
+//   7. Smoke Test     - confirm the deployed service responds healthy
+//
+pipeline {
+    agent any
+
+    environment {
+        IMAGE_NAME = "aquasphere-telemetry"
+        IMAGE_TAG  = "${env.BUILD_NUMBER}"
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                echo "Checking out AquaSphere source code..."
+                checkout scm
+            }
+        }
+
+        stage('Build Image') {
+            steps {
+                dir('app') {
+                    sh "docker build -t ${IMAGE_NAME}:${IMAGE_TAG} -t ${IMAGE_NAME}:latest ."
+                }
+            }
+        }
+
+        stage('Test') {
+            steps {
+                echo "Running container smoke test..."
+                sh """
+                    docker run -d --rm --name test-${IMAGE_TAG} -p 5001:5000 ${IMAGE_NAME}:${IMAGE_TAG}
+                    sleep 3
+                    curl -f http://localhost:5001/health
+                    curl -f http://localhost:5001/telemetry
+                    docker stop test-${IMAGE_TAG}
+                """
+            }
+        }
+
+        stage('Push Image') {
+            when {
+                expression { return env.REGISTRY_URL != null }
+            }
+            steps {
+                echo "Pushing image to registry (skipped if no registry configured)..."
+                sh "docker tag ${IMAGE_NAME}:${IMAGE_TAG} \$REGISTRY_URL/${IMAGE_NAME}:${IMAGE_TAG}"
+                sh "docker push \$REGISTRY_URL/${IMAGE_NAME}:${IMAGE_TAG}"
+            }
+        }
+
+        stage('Terraform Plan') {
+            steps {
+                dir('terraform') {
+                    sh 'terraform init -input=false'
+                    sh "terraform plan -var=\"app_image=${IMAGE_NAME}:${IMAGE_TAG}\" -out=tfplan"
+                }
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                dir('terraform') {
+                    sh 'terraform apply -input=false -auto-approve tfplan'
+                }
+            }
+        }
+
+        stage('Smoke Test') {
+            steps {
+                echo "Verifying rollout..."
+                sh "kubectl rollout status deployment/telemetry-deployment -n aquasphere --timeout=90s"
+                sh "kubectl get pods -n aquasphere -l app=aquasphere-telemetry"
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "✅ AquaSphere telemetry service deployed successfully — build ${env.BUILD_NUMBER}"
+        }
+        failure {
+            echo "❌ Pipeline failed — rolling back is a manual decision; check terraform plan/apply logs"
+        }
+        always {
+            sh "docker rm -f test-${IMAGE_TAG} || true"
+        }
+    }
+}
